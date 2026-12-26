@@ -1,0 +1,46 @@
+diff --git a/config/surgsync/upload_hf.yaml b/config/surgsync/upload_hf.yaml
+index 7e3aa2a..3e22c03 100644
+--- a/config/surgsync/upload_hf.yaml
++++ b/config/surgsync/upload_hf.yaml
+@@ -157,7 +157,9 @@ base_ignore:
+   - "**/__pycache__/*"
+   - "**/__pycache__/**"
+   - "*.pyc"
+-  - ".surgsync_*.json"
+-  - "**/.surgsync_*.json"
++  - ".surgsync_running.json"
++  - "**/.surgsync_running.json"
++  - ".surgsync_failed.json"
++  - "**/.surgsync_failed.json"
+   - "README.md"
+   - "CHANGELOG.md"
+diff --git a/src/dvrk_data_processing/surgsync/cli.py b/src/dvrk_data_processing/surgsync/cli.py
+index 5113b2d..4fa5e42 100644
+--- a/src/dvrk_data_processing/surgsync/cli.py
++++ b/src/dvrk_data_processing/surgsync/cli.py
+@@ -217,6 +217,10 @@ def _unpack_main(argv: Optional[list[str]] = None) -> int:
+         parallelism=args.parallelism,
+         workers_per_clip=args.workers_per_clip,
+     )
++    if report.n_episodes_seen == 0:
++        print("unpack: no episode selected; each one needs a .surgsync_complete.json",
++              file=sys.stderr)
++        return 1
+     print(
+         f"unpack OK: {report.n_episodes_ok}/{report.n_episodes_seen} "
+         f"episodes; {report.n_episodes_fail} failed. "
+diff --git a/src/dvrk_data_processing/surgsync/ingest/clip.py b/src/dvrk_data_processing/surgsync/ingest/clip.py
+index f842e85..4bf7965 100644
+--- a/src/dvrk_data_processing/surgsync/ingest/clip.py
++++ b/src/dvrk_data_processing/surgsync/ingest/clip.py
+@@ -89,7 +89,9 @@ class RawClip:
+     @property
+     def side_dir_name(self) -> str:
+         """Side-camera folder name per recorder variant."""
+-        return "side1" if self.recorder_variant == "offline" else "side"
++        if self.recorder_variant == "offline" and (self.raw_dir / "image" / "side1").is_dir():
++            return "side1"
++        return "side"   # online recorder, and offline clips written by `surgsync unpack`
+ 
+     @property
+     def annotation_dir(self) -> Path:
